@@ -4,7 +4,6 @@ import discord
 import requests
 import dotenv
 from openai import OpenAI
-from openai_pilot import OpenAIResponsesPilotClient
 
 dotenv.load_dotenv()
 
