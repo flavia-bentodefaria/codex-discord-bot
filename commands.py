@@ -1,0 +1,62 @@
+from helpers import generate_qa_response, send_message_in_chunks
+from agents_config import triage_agent, user_preferences
+from agents import Runner
+
+async def process_message(client, message):
+    # Ignore messages from the bot itself
+    if message.author == client.user:
+        return
+
+    # Debug logging
+    if hasattr(message.channel, 'name'):
+        print(f"Received message in channel: {message.channel.name}")
+        print(f"Received message: {message.content}")
+    else:
+        print(f"Received message in a non-named channel: {message.channel}")
+        print(f"Received message: {message.content}")
+
+    # Check if the bot is mentioned
+    if client.user in message.mentions:
+        await message.channel.send("Hello, you mentioned me! Let's take a look at your question...")
+        response = await generate_qa_response(message)
+        print(f"Answer: {response}")
+        await send_message_in_chunks(message.channel, response)
+        return
+
+    # Command: !ping
+    if message.content.lower() == "!ping":
+        await message.channel.send("Pong!")
+        return
+
+    # Command: !learning mode on
+    if message.content.lower() == "!learning mode on":
+        user_preferences["learning_mode"] = True
+        await message.channel.send("Learning mode enabled! I'll now provide detailed guidance to help you deeply understand topics.")
+        return
+
+    # Command: !learning mode off
+    if message.content.lower() == "!learning mode off":
+        user_preferences["learning_mode"] = False
+        await message.channel.send("Q&A mode enabled. I'll give you quick answers going forward.!")
+        return
+
+    # If learning mode is active
+    if user_preferences["learning_mode"]:
+        # Check for learning style change command
+        if message.content.lower().startswith("!change learning style "):
+            learning_style = message.content.lower().split("!change learning style ", 1)[1].strip()
+            if learning_style in ["inquiry", "lecture"]:
+                user_preferences["learning_style"] = learning_style
+                await message.channel.send(f"Learning style switched to {learning_style} mode.")
+            else:
+                await message.channel.send("Invalid learning style. Please choose either 'inquiry' or 'lecture'.")
+            return
+
+        # Append the current learning style to the question
+        modified_input = f"Learning style: {user_preferences['learning_style']}. Question: {message.content}"
+        result = await Runner.run(triage_agent, modified_input)
+        await send_message_in_chunks(message.channel, result.final_output)
+    else:
+        # Q&A Mode: Use the responses API for quick, direct answers
+        response = await generate_qa_response(message)
+        await send_message_in_chunks(message.channel, response) 
