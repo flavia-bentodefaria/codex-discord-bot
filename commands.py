@@ -1,3 +1,9 @@
+"""
+This module processes incoming Discord messages for the bot.
+It routes messages based on command triggers (like !ping, learning mode toggling, and Q&A responses),
+and integrates with different agents for generating dynamic responses.
+It is invoked by discord_client.py's message event handler and utilizes helper functions from helpers.py and configuration from agents_config.py.
+"""
 from helpers import generate_qa_response, send_message_in_chunks
 from agents_config import triage_agent, user_preferences
 from agents import Runner

@@ -1,3 +1,9 @@
+"""
+This module provides helper functions for message handling and generating responses using the OpenAI API.
+It includes functionality for sending messages in chunks and generating Q&A responses based on incoming messages.
+It is primarily used by commands.py to process, generate and send responses to Discord channels.
+"""
+
 from openai import OpenAI
 
 openai_client = OpenAI()
