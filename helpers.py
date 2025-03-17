@@ -18,6 +18,7 @@ async def send_message_in_chunks(channel, content, chunk_size=2000):
 async def generate_qa_response(message):
     response = openai_client.responses.create(
         model="gpt-4o",
+        tools=[{"type": "web_search_preview"}],
         input=[
             {
                 "role": "developer",
