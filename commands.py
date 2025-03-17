@@ -8,10 +8,26 @@ from helpers import generate_qa_response, send_message_in_chunks
 from agents_config import triage_agent, user_preferences
 from agents import Runner
 
+# Global dictionary to store conversation history for each thread
+conversation_history = {}
+
 async def process_message(client, message):
     # Ignore messages from the bot itself
     if message.author == client.user:
         return
+
+    # Get the thread ID (or channel ID if not in a thread)
+    thread_id = message.channel.id
+
+    # Initialize the conversation history for this thread if it doesn't exist
+    if thread_id not in conversation_history:
+        conversation_history[thread_id] = []
+
+    # Append the new message to the conversation history
+    conversation_history[thread_id].append(f"{message.author.name}: {message.content}")
+
+    # Debugging: Print the current state of the conversation history
+    print(f"Updated conversation history for thread {thread_id}: {conversation_history[thread_id]}")
 
     # Debug logging
     if hasattr(message.channel, 'name'):
@@ -21,13 +37,17 @@ async def process_message(client, message):
         print(f"Received message in a non-named channel: {message.channel}")
         print(f"Received message: {message.content}")
 
-    # Check if the bot is mentioned
-    if client.user in message.mentions:
-        await message.channel.send("Hello, you mentioned me! Let's take a look at your question...")
-        response = await generate_qa_response(message)
-        print(f"Answer: {response}")
-        await send_message_in_chunks(message.channel, response)
-        return
+    # Include the entire conversation history in the input to the OpenAI API
+    history_text = "\n".join(conversation_history[thread_id])
+
+    print(f"Historical text: {history_text}")
+    # Create a dictionary to pass to generate_qa_response
+    input_data = {
+        "content": f"Conversation history:\n{history_text}\n\nCurrent message: {message.content}"
+    }
+    response = await generate_qa_response(input_data)
+    print(f"Answer: {response}")
+    await send_message_in_chunks(message.channel, response)
 
     # Command: !ping
     if message.content.lower() == "!ping":
@@ -64,5 +84,8 @@ async def process_message(client, message):
         await send_message_in_chunks(message.channel, result.final_output)
     else:
         # Q&A Mode: Use the responses API for quick, direct answers
-        response = await generate_qa_response(message)
+        input_data = {
+            "content": message.content
+        }
+        response = await generate_qa_response(input_data)
         await send_message_in_chunks(message.channel, response) 

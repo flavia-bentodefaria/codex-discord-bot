@@ -15,7 +15,15 @@ async def send_message_in_chunks(channel, content, chunk_size=2000):
         for i in range(0, len(content), chunk_size):
             await channel.send(content[i:i+chunk_size])
 
-async def generate_qa_response(message):
+async def generate_qa_response(input_data):
+    # Ensure input_data is a dictionary with a 'content' key
+    if not isinstance(input_data, dict) or 'content' not in input_data:
+        raise ValueError("Input data must be a dictionary with a 'content' key.")
+
+    # Extract the content from the input data
+    message_content = input_data['content']
+
+    # Create the response using the OpenAI API
     response = openai_client.responses.create(
         model="gpt-4o",
         tools=[{"type": "web_search_preview"}],
@@ -43,7 +51,7 @@ Guardrails for Effective Student Support:
             },
             {
                 "role": "user",
-                "content": message.content
+                "content": message_content
             }
         ]
     )
