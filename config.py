@@ -7,7 +7,7 @@ This module is used across the application to provide necessary configuration fo
 import os
 import dotenv
 
-dotenv.load_dotenv()
+dotenv.load_dotenv(override=True)
 
 DISCORD_TOKEN = os.getenv("DISCORD_BOT_KEY")
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
