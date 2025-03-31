@@ -8,6 +8,7 @@ from helpers import generate_qa_response, send_message_in_chunks
 from agents_config import triage_agent
 from agents import Runner, InputGuardrailTripwireTriggered
 from preferences import user_preferences
+from command_handlers import handle_commands
 
 # Global dictionary to store conversation history for each thread
 conversation_history = {}
@@ -17,96 +18,88 @@ async def process_message(client, message):
     if message.author == client.user:
         return
 
-    # Get the thread ID (or channel ID if not in a thread)
-    thread_id = message.channel.id
+    # Log incoming message details
+    channel_name = getattr(message.channel, 'name', 'Unnamed channel')
+    print(f"Received message in channel: {channel_name}")
+    print(f"Received message: {message.content}")
 
-    # Initialize the conversation history for this thread if it doesn't exist
+    # Prepare message content and thread context
+    content_lower = message.content.lower()
+
+    thread_id = message.channel.id
     if thread_id not in conversation_history:
         conversation_history[thread_id] = []
 
-    # Append the new message to the conversation history
-    conversation_history[thread_id].append(f"{message.author.name}: {message.content}")
+    # Fetch up to the last 4 user messages if there's no stored history yet
+    if not conversation_history[thread_id]:
+        async for old_msg in message.channel.history(limit=4, before=message):
+            if old_msg.author != client.user:  # Skip bot's own messages
+                conversation_history[thread_id].append({
+                    "role": "user",
+                    "content": old_msg.content
+                })
 
-    # Debugging: Print the current state of the conversation history
+    # Append the current user's message
+    conversation_history[thread_id].append({
+        "role": "user",
+        "content": message.content
+    })
+
+    
+    # Trim history to keep only the last 10 messages
+    conversation_history[thread_id] = conversation_history[thread_id][-10:]
     print(f"Updated conversation history for thread {thread_id}: {conversation_history[thread_id]}")
+    # Prepare input data using the last 4 messages
+    input_data = conversation_history[thread_id]
+    
+    if client.user not in message.mentions:
+        print("Bot not mentioned. Message content stored: ", message.content)
+        return
+        
+    # Only generate a response if the bot is mentioned in the message
+    
+    # Handle commands
+    if await handle_commands(message, conversation_history):
+        return
 
-    # Debug logging
-    if hasattr(message.channel, 'name'):
-        print(f"Received message in channel: {message.channel.name}")
-        print(f"Received message: {message.content}")
-    else:
-        print(f"Received message in a non-named channel: {message.channel}")
-        print(f"Received message: {message.content}")
-
-    # Include the entire conversation history in the input to the OpenAI API
-    history_text = "\n".join(conversation_history[thread_id])
-
+    # Process commands and generate a response based on current mode
+    history_text = "\n".join([f"{msg['role']}: {msg['content']}" for msg in conversation_history[thread_id]])
     print(f"Historical text: {history_text}")
-    # Create a dictionary to pass to generate_qa_response
-    input_data = {
-        "content": f"Conversation history:\n{history_text}\n\nCurrent message: {message.content}"
-    }
-
-    # Command: !ping
-    if message.content.lower() == "!ping":
-        await message.channel.send("Pong!")
-        return
-
-    # Command: !learning mode on
-    if "!learning mode on" in message.content.lower():
-        user_preferences["learning_mode"] = True
-        await message.channel.send("Learning mode enabled! I'll now provide detailed guidance to help you deeply understand topics.")
-        return
-
-    # Command: !learning mode off
-    if "!learning mode off" in message.content.lower():
-        user_preferences["learning_mode"] = False
-        await message.channel.send("Q&A mode enabled. I'll give you quick answers going forward!")
-        return
-
-
-
-### THE IMPORTANT STUFF FOR GEORGIA TECH!
-
-
-    
-    # send to triage agent if learning mode is on
-    if user_preferences["learning_mode"]:
-        print(f"agent mode: on. sending to triage agent")
-        result = await Runner.run(triage_agent, message.content)
-        await send_message_in_chunks(message.channel, result.final_output)
+    # Check if the bot is mentioned
+    bot_mentioned = any(user.id == client.user.id for user in message.mentions)
+    if bot_mentioned:
+        # Prepend a developer instruction to the entire conversation history
+        input_messages = [
+            {
+                "role": "developer",
+                "content": "When generating your response, only consider relevant context from the conversation history."
+            }
+        ] + conversation_history[thread_id]
     else:
-        input_data = {
-            "content": message.content
-        }
-        print(f"normal qa mode")
-        response = await generate_qa_response(input_data)
-        await send_message_in_chunks(message.channel, response) 
-    
-    
-    
-    
-    """
-    ### Example of how to use the InputGuardrailTripwireTriggered exception
-    
-    
+        input_messages = [
+            {
+                "role": "user",
+                "content": message.content
+            }
+        ]
+
     if user_preferences["learning_mode"]:
-        print(f"agent mode: on. sending to triage agent")
+        print("Agent mode: on. Sending to triage agent.")
         try:
-            result = await Runner.run(triage_agent, message.content)
-            print(result.final_output)
-            # If the guardrail didn't trigger, we use the result as the input for the next run
-            await send_message_in_chunks(message.channel, result.final_output)
+            result = await Runner.run(triage_agent, input_messages)
+            bot_response = result.final_output
         except InputGuardrailTripwireTriggered:
-            # If the guardrail triggered, we instead add a refusal message to the input
-            refusal_message = "Sorry, I can only help with homework while you're in learning mode."
-            print(refusal_message)
-            await send_message_in_chunks(message.channel, refusal_message)
+            bot_response = "Sorry, I can only help with homework while you're in learning mode."
+        await send_message_in_chunks(message.channel, bot_response)
     else:
-        input_data = {
-            "content": message.content
-        }
-        print(f"normal qa mode")
-        response = await generate_qa_response(input_data)
-        await send_message_in_chunks(message.channel, response) 
-   """     
+        print("Normal Q&A mode.")
+        response_obj = await generate_qa_response(input_messages)
+        bot_response = response_obj if isinstance(response_obj, str) else response_obj.get("output", "")
+        await send_message_in_chunks(message.channel, bot_response)
+
+    # Append the bot's response to the conversation history and trim to the last 10 messages
+    conversation_history[thread_id].append({
+        "role": "assistant",
+        "content": bot_response
+    })
+    conversation_history[thread_id] = conversation_history[thread_id][-10:]
