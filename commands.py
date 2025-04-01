@@ -27,17 +27,19 @@ async def process_message(client, message):
     content_lower = message.content.lower()
 
     thread_id = message.channel.id
+    conversation_history_window = 10
     if thread_id not in conversation_history:
         conversation_history[thread_id] = []
 
-    # Fetch up to the last 4 user messages if there's no stored history yet
+    # Fetch up to the last 10 messages if there's no stored history yet
     if not conversation_history[thread_id]:
-        async for old_msg in message.channel.history(limit=4, before=message):
-            if old_msg.author != client.user:  # Skip bot's own messages
-                conversation_history[thread_id].append({
-                    "role": "user",
-                    "content": old_msg.content
-                })
+        async for old_msg in message.channel.history(limit=conversation_history_window, before=message):
+            role = "assistant" if old_msg.author == client.user else "user"
+            conversation_history[thread_id].append({
+                "role": role,
+                "content": old_msg.content
+            })
+    conversation_history[thread_id].reverse()
 
     # Append the current user's message
     conversation_history[thread_id].append({
@@ -47,42 +49,26 @@ async def process_message(client, message):
 
     
     # Trim history to keep only the last 10 messages
-    conversation_history[thread_id] = conversation_history[thread_id][-10:]
+    conversation_history[thread_id] = conversation_history[thread_id][-conversation_history_window:]
     print(f"Updated conversation history for thread {thread_id}: {conversation_history[thread_id]}")
-    # Prepare input data using the last 4 messages
-    input_data = conversation_history[thread_id]
-    
-    if client.user not in message.mentions:
+
+    # In group channels, only proceed if the bot is mentioned
+    if (getattr(message, "guild", None) is not None and client.user not in message.mentions):
         print("Bot not mentioned. Message content stored: ", message.content)
         return
-        
-    # Only generate a response if the bot is mentioned in the message
-    
+
     # Handle commands
-    if await handle_commands(message, conversation_history):
+    if (await handle_commands(message, conversation_history)):
         return
 
-    # Process commands and generate a response based on current mode
+    # Build a historical text log for debugging purposes.
     history_text = "\n".join([f"{msg['role']}: {msg['content']}" for msg in conversation_history[thread_id]])
     print(f"Historical text: {history_text}")
-    # Check if the bot is mentioned
-    bot_mentioned = any(user.id == client.user.id for user in message.mentions)
-    if bot_mentioned:
-        # Prepend a developer instruction to the entire conversation history
-        input_messages = [
-            {
-                "role": "developer",
-                "content": "When generating your response, only consider relevant context from the conversation history."
-            }
-        ] + conversation_history[thread_id]
-    else:
-        input_messages = [
-            {
-                "role": "user",
-                "content": message.content
-            }
-        ]
 
+    # Always use the full conversation history as input messages.
+    input_messages = conversation_history[thread_id]
+
+    # IMPORTANT: learning mode not currently in use
     if user_preferences["learning_mode"]:
         print("Agent mode: on. Sending to triage agent.")
         try:
