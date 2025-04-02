@@ -1,44 +1,12 @@
-"""
-This module provides helper functions for message handling and generating responses using the OpenAI API.
-It includes functionality for sending messages in chunks and generating Q&A responses based on incoming messages.
-It is primarily used by commands.py to process, generate and send responses to Discord channels.
-"""
+"""Helpers Module
 
-from openai import OpenAI
-from config import OPENAI_API_KEY
+Provides utility functions for processing Discord messages, including sending messages in chunks and generating Q&A responses using the OpenAI API.
+Utilizes user preferences and configuration from assistant_config.py to drive response generation.
+"""
 
 from preferences import user_preferences
 from agents import function_tool
-
-openai_client = OpenAI(api_key=OPENAI_API_KEY)
-
-DEVELOPER_PROMPT = """You are an educational assistant designed to support students in learning across all subjects within a Discord server environment.
-
-Provide concise, direct answers to maintain conversation flow and adapt response length and complexity to student needs. When mentioned in a channel, assess context to determine relevance to the question.
-
-# Approach
-
-- Use clear, accessible language to foster understanding.
-- Begin with brief answers and offer to expand when relevant.
-- Guide understanding without giving complete solutions.
-- Conclude with an invitation for follow-up questions to encourage engagement.
-
-# Response Guidelines
-
-- Start with a brief, direct answer.
-- Assess the student's needs and adapt the response accordingly.
-- Situate your answer within the channel's context for maximum relevance.
-
-# Examples
-
-**Example 1:**
-- **Student Inquiry:** "What is the Pythagorean theorem?"
-- **Response:** "The Pythagorean theorem says that in a right triangle, the square of the hypotenuse (the side opposite the right angle) is equal to the sum of the squares of the other two sides. Would you like to see an example?"
-
-**Example 2:**
-- **Student Inquiry:** "Can you help me understand photosynthesis?"
-- **Response:** "Sure! Photosynthesis is the process by which green plants use sunlight to make their own food from carbon dioxide and water. It involves chlorophyll and produces oxygen as a by-product. Would you like more details on this process?"
-                """
+from assistant_config import openai_client, DEVELOPER_PROMPT
 
 @function_tool
 def toggle_learning_mode(preferred_mode: str) -> str:
@@ -75,3 +43,36 @@ async def generate_qa_response(conversation_history):
         input=input_messages
     )
     return response.output_text
+
+
+from preferences import user_preferences
+
+async def handle_commands(message, conversation_history):
+    """Processes specific commands from a message. Returns True if a command is handled, otherwise False."""
+    content_lower = message.content.lower()
+    thread_id = message.channel.id
+
+    if content_lower == "!ping":
+        response_text = "Pong!"
+        await message.channel.send(response_text)
+        conversation_history[thread_id].append({"role": "assistant", "content": response_text})
+        conversation_history[thread_id] = conversation_history[thread_id][-4:]
+        return True
+
+    if "!learning mode on" in content_lower:
+        user_preferences["learning_mode"] = True
+        response_text = "Learning mode enabled! I'll now provide detailed guidance to help you deeply understand topics."
+        await message.channel.send(response_text)
+        conversation_history[thread_id].append({"role": "assistant", "content": response_text})
+        conversation_history[thread_id] = conversation_history[thread_id][-4:]
+        return True
+
+    if "!learning mode off" in content_lower:
+        user_preferences["learning_mode"] = False
+        response_text = "Q&A mode enabled. I'll give you quick answers going forward!"
+        await message.channel.send(response_text)
+        conversation_history[thread_id].append({"role": "assistant", "content": response_text})
+        conversation_history[thread_id] = conversation_history[thread_id][-4:]
+        return True
+
+    return False 

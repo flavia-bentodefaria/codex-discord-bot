@@ -1,8 +1,7 @@
-"""
-Module to load environment variables and configuration for the Discord bot and OpenAI API.
-It loads variables from a .env file and exposes them as constants (DISCORD_TOKEN and OPENAI_API_KEY).
-Raises an error if the required environment variables are missing.
-This module is used across the application to provide necessary configuration for the Discord and OpenAI integrations.
+"""Configuration Module
+
+Loads environment variables from a .env file using dotenv and sets up constants for Discord (DISCORD_TOKEN) and OpenAI (OPENAI_API_KEY) integration.
+Raises a ValueError if any required environment variable is missing.
 """
 import os
 import dotenv

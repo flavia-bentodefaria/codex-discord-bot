@@ -1,8 +1,7 @@
 """
-This module defines configuration for the tutoring agents used in the application.
-It includes definitions for specialized agents (e.g. for biology tutoring), user learning preferences,
-and guardrail functions for homework validation.
-It is used by commands.py to route questions and select the appropriate tutoring agent based on user preferences and learning styles.
+Agent Configuration Module
+
+Defines and configures the tutoring agents for the application, including subject-specific agents (e.g., biology, history, general tutoring) and guardrail functions for homework validation. Routes user inquiries to the appropriate agent based on user preferences and learning modes.
 """
 from pydantic import BaseModel
 from agents import Agent, InputGuardrail, GuardrailFunctionOutput, Runner, WebSearchTool, trace
