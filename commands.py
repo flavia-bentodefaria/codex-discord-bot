@@ -64,7 +64,7 @@ async def process_message(client, message):
     history_text = "\n".join([f"{msg['role']}: {msg['content']}" for msg in input_messages])
     print(f"Historical context: {history_text}")
 
-    learning_mode = get_effective_preferences()["learning_mode"]
+    learning_mode = get_effective_preferences(guild_id=message.guild.id, channel_id=message.channel.id, user_id=message.author.id)["learning_mode"]
     # Generate the response based on current mode
     if learning_mode:
         print("Agent mode: on. Sending to triage agent.")

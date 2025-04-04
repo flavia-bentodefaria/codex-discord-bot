@@ -11,7 +11,8 @@ from assistant_config import openai_client, DEVELOPER_PROMPT, CONVERSATION_HISTO
 
 async def toggle_learning_mode(preferred_mode, guild_id):
     """Updates the learning mode based on the preferred mode. Returns a confirmation message."""
-    effective_prefs = get_effective_preferences()
+    # Pass guild_id so that guild-specific preferences are used.
+    effective_prefs = get_effective_preferences(guild_id=guild_id)
     if preferred_mode.lower() == "on":
         effective_prefs["learning_mode"] = True
     elif preferred_mode.lower() == "off":

@@ -66,6 +66,7 @@ def get_effective_preferences(guild_id=None, channel_id=None, user_id=None):
         if guild_id not in guild_preferences:
             guild_preferences[guild_id] = get_default_preferences()
         effective.update(guild_preferences[guild_id])
+        """
         if channel_id:
             # If no channel preferences exist, initialize them with default settings
             if channel_id not in channel_preferences:
@@ -77,6 +78,7 @@ def get_effective_preferences(guild_id=None, channel_id=None, user_id=None):
             if user_id not in user_preferences:
                 user_preferences[user_id] = get_default_preferences()
             effective.update(user_preferences[user_id])
+        """
     print("Effective Preferences:", effective)
     return effective
 
