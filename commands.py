@@ -6,8 +6,9 @@ Utilizes helper functions from helpers.py and configuration from agents_config.p
 """
 from helpers import generate_qa_response, send_message_in_chunks, handle_commands
 from agents_config import triage_agent
+from preferences import get_effective_preferences
 from agents import Runner, InputGuardrailTripwireTriggered
-from preferences import user_preferences
+from assistant_config import CONVERSATION_HISTORY_LENGTH
 
 # Global dictionary to store conversation history for each thread
 conversation_history = {}
@@ -23,14 +24,14 @@ async def process_message(client, message):
     print(f"Received message: {message.content}")
 
     thread_id = message.channel.id
-    conversation_history_window = 10
+    
     # Initialize history if it doesn't exist
     conversation_history.setdefault(thread_id, [])
 
     # If no existing history, fetch the prior messages (both user and bot)
     if not conversation_history[thread_id]:
         history = []
-        async for old_msg in message.channel.history(limit=conversation_history_window, before=message):
+        async for old_msg in message.channel.history(limit=CONVERSATION_HISTORY_LENGTH, before=message):
             history.append({
                 "role": "assistant" if old_msg.author == client.user else "user",
                 "content": old_msg.content
@@ -45,7 +46,7 @@ async def process_message(client, message):
     })
 
     # Trim history to keep the most recent messages
-    conversation_history[thread_id] = conversation_history[thread_id][-conversation_history_window:]
+    conversation_history[thread_id] = conversation_history[thread_id][-CONVERSATION_HISTORY_LENGTH:]
     print(f"Updated conversation history for thread {thread_id}: {conversation_history[thread_id]}")
 
     # In guild channels, generate a response only when @ mentioned
@@ -54,7 +55,7 @@ async def process_message(client, message):
         return
 
     # Handle any commands; return early if a command was processed.
-    if await handle_commands(message, conversation_history):
+    if await handle_commands(message, message.guild.id, conversation_history):
         return
 
     # Use the full conversation history as input context
@@ -63,8 +64,9 @@ async def process_message(client, message):
     history_text = "\n".join([f"{msg['role']}: {msg['content']}" for msg in input_messages])
     print(f"Historical context: {history_text}")
 
+    learning_mode = get_effective_preferences()["learning_mode"]
     # Generate the response based on current mode
-    if user_preferences["learning_mode"]:
+    if learning_mode:
         print("Agent mode: on. Sending to triage agent.")
         try:
             result = await Runner.run(triage_agent, input_messages)
@@ -83,4 +85,4 @@ async def process_message(client, message):
         "role": "assistant",
         "content": bot_response
     })
-    conversation_history[thread_id] = conversation_history[thread_id][-conversation_history_window:]
+    conversation_history[thread_id] = conversation_history[thread_id][-CONVERSATION_HISTORY_LENGTH:]

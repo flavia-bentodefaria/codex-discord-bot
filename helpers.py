@@ -4,22 +4,23 @@ Provides utility functions for processing Discord messages, including sending me
 Utilizes user preferences and configuration from assistant_config.py to drive response generation.
 """
 
-from preferences import user_preferences
-from agents import function_tool
-from assistant_config import openai_client, DEVELOPER_PROMPT
+from preferences import get_effective_preferences, update_guild_preference
+from assistant_config import openai_client, DEVELOPER_PROMPT, CONVERSATION_HISTORY_LENGTH
 
-@function_tool
-def toggle_learning_mode(preferred_mode: str) -> str:
+
+
+async def toggle_learning_mode(preferred_mode, guild_id):
     """Updates the learning mode based on the preferred mode. Returns a confirmation message."""
+    effective_prefs = get_effective_preferences()
     if preferred_mode.lower() == "on":
-        user_preferences["learning_mode"] = True
-        return "Learning mode enabled. Detailed guidance will be provided."
+        effective_prefs["learning_mode"] = True
     elif preferred_mode.lower() == "off":
-        user_preferences["learning_mode"] = False
-        return "Q&A mode enabled. Quick answers will be provided."
+        effective_prefs["learning_mode"] = False
     else:
         return "Invalid learning mode. Please specify 'on' or 'off'."
-
+    update_guild_preference(guild_id, effective_prefs)
+    print(f"Learning mode updated to {effective_prefs['learning_mode']} for guild {guild_id}")
+    return "Learning mode updated."
 
 async def send_message_in_chunks(channel, content, chunk_size=2000):
     if len(content) <= chunk_size:
@@ -44,10 +45,7 @@ async def generate_qa_response(conversation_history):
     )
     return response.output_text
 
-
-from preferences import user_preferences
-
-async def handle_commands(message, conversation_history):
+async def handle_commands(message, guild_id, conversation_history):
     """Processes specific commands from a message. Returns True if a command is handled, otherwise False."""
     content_lower = message.content.lower()
     thread_id = message.channel.id
@@ -59,20 +57,20 @@ async def handle_commands(message, conversation_history):
         conversation_history[thread_id] = conversation_history[thread_id][-4:]
         return True
 
-    if "!learning mode on" in content_lower:
-        user_preferences["learning_mode"] = True
+    if "learning mode on" in content_lower:
+        await toggle_learning_mode("on", guild_id)
         response_text = "Learning mode enabled! I'll now provide detailed guidance to help you deeply understand topics."
         await message.channel.send(response_text)
         conversation_history[thread_id].append({"role": "assistant", "content": response_text})
-        conversation_history[thread_id] = conversation_history[thread_id][-4:]
+        conversation_history[thread_id] = conversation_history[thread_id][-CONVERSATION_HISTORY_LENGTH:]
         return True
 
-    if "!learning mode off" in content_lower:
-        user_preferences["learning_mode"] = False
+    if "learning mode off" in content_lower:
+        await toggle_learning_mode("off", guild_id)
         response_text = "Q&A mode enabled. I'll give you quick answers going forward!"
         await message.channel.send(response_text)
         conversation_history[thread_id].append({"role": "assistant", "content": response_text})
-        conversation_history[thread_id] = conversation_history[thread_id][-4:]
+        conversation_history[thread_id] = conversation_history[thread_id][-CONVERSATION_HISTORY_LENGTH:]
         return True
 
     return False 
