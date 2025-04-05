@@ -38,6 +38,18 @@ learning_settings_agent = Agent(
     tools=[toggle_learning_mode],
 )
 
+# Student Services
+student_handbook_agent = Agent(
+    name="Student Handbook Agent",
+    instructions="You are an educational assistant designed to support students with student services questions. You can help them with things like registering for classes, paying for tuition, and finding resources on campus. Use the file_search when ever you get asked a quesiton. Only respond to topics you find in the file search.",
+)
+
+# Student Services
+campus_cafe_agent = Agent(
+    name="Campus Cafe Agent",
+    instructions="You are an educational assistant designed to support students with campus cafe questions. You can help them with things like ordering food, finding resources on campus, and finding resources on campus.",
+)
+
 # Tutor Agents
 biology_agent = Agent(
     name="Biology Agent",
@@ -61,9 +73,10 @@ academic_field_agent = Agent(
     handoffs=[biology_agent, general_tutor_agent, history_agent],
 )
 
+
 triage_agent = Agent(
     name="Triage Agent",
     instructions="Handoff to the appropriate agent based on the user's question. Any academic-related question should be handed off to the academic field agent.",
-    handoffs=[learning_settings_agent, academic_field_agent],
+    handoffs=[learning_settings_agent, academic_field_agent, student_handbook_agent],
     # input_guardrails=[InputGuardrail(guardrail_function=homework_guardrail)],
 ) 

@@ -41,7 +41,7 @@ async def generate_qa_response(conversation_history):
     # Create the response using the OpenAI API
     response = openai_client.responses.create(
         model="gpt-4o",
-        tools=[{"type": "web_search_preview"}],
+        tools=[{"type": "web_search_preview"}, {"type": "file_search", "vector_store_ids": ["vs_67f058bf8b288191be0a7da4f07b28db"]}],
         input=input_messages
     )
     return response.output_text
