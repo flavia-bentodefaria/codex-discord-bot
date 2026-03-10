@@ -1,13 +1,15 @@
-"""Assistant Configuration Module
+"""Assistant Configuration Module.
 
-Initializes the OpenAI client using the API key from config.py and defines the developer prompt for guiding assistant responses.
+Initializes shared OpenAI client settings used by the bot runtime.
 """
 
 from openai import OpenAI
-from config import OPENAI_API_KEY
-from preferences import get_effective_preferences
+from config import OPENAI_API_KEY, OPENAI_TIMEOUT_SECONDS, OPENAI_MAX_RETRIES
 
-openai_client = OpenAI(api_key=OPENAI_API_KEY)
+openai_client = OpenAI(
+    api_key=OPENAI_API_KEY,
+    timeout=OPENAI_TIMEOUT_SECONDS,
+    max_retries=OPENAI_MAX_RETRIES,
+)
 
-DEVELOPER_PROMPT = get_effective_preferences()['developer_prompt']
 CONVERSATION_HISTORY_LENGTH = 10

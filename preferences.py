@@ -79,7 +79,6 @@ def get_effective_preferences(guild_id=None, channel_id=None, user_id=None):
                 user_preferences[user_id] = get_default_preferences()
             effective.update(user_preferences[user_id])
         """
-    print("Effective Preferences:", effective)
     return effective
 
 

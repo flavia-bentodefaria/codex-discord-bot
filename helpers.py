@@ -5,7 +5,8 @@ Utilizes user preferences and configuration from assistant_config.py to drive re
 """
 
 from preferences import get_effective_preferences, update_guild_preference
-from assistant_config import openai_client, DEVELOPER_PROMPT, CONVERSATION_HISTORY_LENGTH
+from assistant_config import openai_client, CONVERSATION_HISTORY_LENGTH
+from config import OPENAI_RESPONSE_MODEL, HANDBOOK_VECTOR_STORE_ID
 
 
 
@@ -31,24 +32,36 @@ async def send_message_in_chunks(channel, content, chunk_size=2000):
             await channel.send(content[i:i+chunk_size])
 
 async def generate_qa_response(conversation_history):
+    effective_prefs = get_effective_preferences()
+    developer_prompt = effective_prefs["developer_prompt"]
+
     # Prepend the developer prompt to provide context
     input_messages = [
-        {"role": "developer", "content": DEVELOPER_PROMPT}
+        {"role": "developer", "content": developer_prompt}
     ]
     # Extend with the conversation history (which already includes both user and assistant messages)
     input_messages.extend(conversation_history)
-    
-    # Create the response using the OpenAI API
-    response = openai_client.responses.create(
-        model="gpt-4o",
-        tools=[{"type": "web_search_preview"}, {"type": "file_search", "vector_store_ids": ["vs_67f058bf8b288191be0a7da4f07b28db"]}],
-        input=input_messages
-    )
-    return response.output_text
+
+    tools = [{"type": "web_search_preview"}]
+    if HANDBOOK_VECTOR_STORE_ID:
+        tools.append(
+            {"type": "file_search", "vector_store_ids": [HANDBOOK_VECTOR_STORE_ID]}
+        )
+
+    try:
+        response = openai_client.responses.create(
+            model=OPENAI_RESPONSE_MODEL,
+            tools=tools,
+            input=input_messages,
+        )
+        return response.output_text
+    except Exception as exc:
+        print(f"OpenAI response generation failed: {exc}")
+        return "I hit an upstream issue while generating a response. Please try again."
 
 async def handle_commands(message, guild_id, conversation_history):
     """Processes specific commands from a message. Returns True if a command is handled, otherwise False."""
-    content_lower = message.content.lower()
+    content_lower = message.content.strip().lower()
     thread_id = message.channel.id
 
     if content_lower == "!ping":
@@ -58,7 +71,13 @@ async def handle_commands(message, guild_id, conversation_history):
         conversation_history[thread_id] = conversation_history[thread_id][-4:]
         return True
 
-    if "learning mode on" in content_lower:
+    if content_lower in {"!learning mode on", "learning mode on"}:
+        if guild_id is None:
+            response_text = "Learning mode can only be changed inside a server channel."
+            await message.channel.send(response_text)
+            conversation_history[thread_id].append({"role": "assistant", "content": response_text})
+            conversation_history[thread_id] = conversation_history[thread_id][-CONVERSATION_HISTORY_LENGTH:]
+            return True
         await toggle_learning_mode("on", guild_id)
         response_text = "Learning mode enabled! I'll now provide detailed guidance to help you deeply understand topics."
         await message.channel.send(response_text)
@@ -66,7 +85,13 @@ async def handle_commands(message, guild_id, conversation_history):
         conversation_history[thread_id] = conversation_history[thread_id][-CONVERSATION_HISTORY_LENGTH:]
         return True
 
-    if "learning mode off" in content_lower:
+    if content_lower in {"!learning mode off", "learning mode off"}:
+        if guild_id is None:
+            response_text = "Learning mode can only be changed inside a server channel."
+            await message.channel.send(response_text)
+            conversation_history[thread_id].append({"role": "assistant", "content": response_text})
+            conversation_history[thread_id] = conversation_history[thread_id][-CONVERSATION_HISTORY_LENGTH:]
+            return True
         await toggle_learning_mode("off", guild_id)
         response_text = "Q&A mode enabled. I'll give you quick answers going forward!"
         await message.channel.send(response_text)
