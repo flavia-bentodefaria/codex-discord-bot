@@ -9,6 +9,9 @@ from commands import process_message
 
 intents = discord.Intents.default()
 intents.message_content = True
+intents.guilds = True
+intents.messages = True
+intents.guild_messages = True
 
 client = discord.Client(intents=intents)
 

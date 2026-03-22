@@ -71,39 +71,61 @@ async def process_message(client, message):
     )
 
     # In guild channels, generate a response only when @ mentioned.
+    # Allow responses in build-help (text OR forum threads)
+    channel_name = getattr(message.channel, "name", "")
+    parent = getattr(message.channel, "parent", None)
+    parent_name = getattr(parent, "name", "") if parent else ""
+
+    if channel_name != "build-help" and parent_name != "build-help":
+        return
+
+    # Only respond when bot is mentioned
+    print(f"mentions: {[user.name for user in message.mentions]}")
     if message.guild is not None and client.user not in message.mentions:
-        print("Bot not mentioned. Message stored for context only.")
         return
 
     if await handle_commands(message, guild_id, conversation_history):
         return
 
+    # --- HARD-CODED FAQ RESPONSES ---
+
+    content_lower = message.content.lower()
+
+    # 1. Codex credit / offer questions
+    if any(phrase in content_lower for phrase in [
+        "get $100",
+        "codex credits",
+        "claim codex",
+        "codex access",
+        "chatgpt credits",
+        "claim the offer",
+        "claim my offer",
+   	"claim offer",
+        "how to get codex",
+        "codex offer",
+    ]):
+        response_text = (
+            "To claim your offer, go here:\n"
+            "https://chatgpt.com/codex/students/?utm_source=Handshake&utm_medium=website&utm_campaign=FY26Q2-NWK-HS-Codex-Campaign+&utm_term=faq_codex_lp&utm_content=faq_openai_offer_link"
+            "Then click *Apply*, log in to your ChatGPT account, and verify your student status.\n\n"
+            "Once verified, your Codex credits will be added immediately and you’ll be directed to get started."
+        )
+
+        await message.channel.send(response_text)
+        return
+
     input_messages = conversation_history[thread_id]
     print(f"Historical context prepared with {len(input_messages)} messages.")
 
-    learning_mode = get_effective_preferences(
-        guild_id=guild_id,
-        channel_id=message.channel.id,
-        user_id=message.author.id,
-    )["learning_mode"]
+    print("Normal Q&A mode.")
+    bot_response = await generate_qa_response(input_messages)
 
-    if learning_mode:
-        print("Agent mode: on. Sending to triage agent.")
-        try:
-            result = await Runner.run(triage_agent, input_messages)
-            bot_response = result.final_output
-        except InputGuardrailTripwireTriggered:
-            bot_response = (
-                "Sorry, I can only help with homework while you're in learning mode."
-            )
-        except Exception as exc:
-            print(f"Agent execution failed: {exc}")
-            bot_response = "I hit an error while handling that request. Please try again."
-        await send_message_in_chunks(message.channel, bot_response)
-    else:
-        print("Normal Q&A mode.")
-        bot_response = await generate_qa_response(input_messages)
-        await send_message_in_chunks(message.channel, bot_response)
+    # Add submission link if relevant
+    if any(word in content_lower for word in ["submit", "submission", "upload"]):
+        bot_response += "\n\nSubmit your project here to join the Codex Creator Challenge:\nhttps://app.joinhandshake.com/ai-showcase"
+
+    # Send response
+    await send_message_in_chunks(message.channel, bot_response)
 
     conversation_history[thread_id].append({"role": "assistant", "content": bot_response})
     conversation_history[thread_id] = conversation_history[thread_id][
