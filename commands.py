@@ -76,13 +76,13 @@ async def process_message(client, message):
     parent = getattr(message.channel, "parent", None)
     parent_name = getattr(parent, "name", "") if parent else ""
 
-    if channel_name != "build-help" and parent_name != "build-help":
-        return
+    #if channel_name != "build-help" and parent_name != "build-help":
+    #    return
 
     # Only respond when bot is mentioned
     print(f"mentions: {[user.name for user in message.mentions]}")
-    if message.guild is not None and client.user not in message.mentions:
-        return
+    # if message.guild is not None and client.user not in message.mentions:
+    #    return
 
     if await handle_commands(message, guild_id, conversation_history):
         return
