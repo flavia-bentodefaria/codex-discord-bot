@@ -71,15 +71,15 @@ async def process_message(client, message):
     )
 
     # In guild channels, generate a response only when @ mentioned.
-    # Allow responses in build-help (text OR forum threads)
+    # Allow responses in questions (text OR forum threads)
     channel_name = getattr(message.channel, "name", "")
     parent = getattr(message.channel, "parent", None)
     parent_name = getattr(parent, "name", "") if parent else ""
 
-    # Allow messages in build-help or threads under it
+    # Allow messages in questions or threads under it
     if not (
-        channel_name == "build-help"
-        or parent_name == "build-help"
+        channel_name == "questions"
+        or parent_name == "questions"
     ):
         return
 
